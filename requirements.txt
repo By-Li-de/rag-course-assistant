@@ -1,8 +1,9 @@
 langchain
 langchain-community
 langchain-openai
+langchain-text-splitters
 openai
-chromadb
+faiss-cpu
 pypdf
 python-dotenv
 streamlit
