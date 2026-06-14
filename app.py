@@ -10,7 +10,7 @@ from rag.demo_embeddings import DemoEmbeddings
 from rag.demo_qa import DemoQuestionAnsweringChain
 from rag.loader import DocumentLoader, PDFReadError, save_uploaded_pdfs
 from rag.qa import QuestionAnsweringChain
-from rag.retriever import Retriever
+from rag.retriever import RetrievalResult, Retriever
 from rag.splitter import DocumentSplitter
 from rag.vectorstore import VectorStoreManager
 
@@ -92,6 +92,25 @@ def render_sources(documents: list) -> None:
             st.write(preview[:1200])
 
 
+def render_retrieval_debug(results: list[RetrievalResult]) -> None:
+    """Render retrieval scores and chunk metadata for debugging."""
+    st.subheader("Retrieval Debug Info")
+
+    for index, result in enumerate(results, start=1):
+        document = result.document
+        source = document.metadata.get("source", "Unknown source")
+        page = document.metadata.get("page")
+        page_label = page + 1 if isinstance(page, int) else "Unknown"
+        preview = document.page_content.strip().replace("\n", " ")
+
+        with st.expander(f"Chunk {index}", expanded=index == 1):
+            st.write(f"Score: {result.score:.2f}")
+            st.write(f"File: {source}")
+            st.write(f"Page: {page_label}")
+            st.write("Chunk preview:")
+            st.write(preview[:1200])
+
+
 def main() -> None:
     """Run the application."""
     st.set_page_config(page_title="RAG Course Assistant")
@@ -109,6 +128,10 @@ def main() -> None:
             accept_multiple_files=True,
         )
         top_k = st.slider("Top-k chunks", min_value=1, max_value=10, value=4)
+        show_retrieval_debug = st.checkbox(
+            "Show Retrieval Debug Info",
+            value=True,
+        )
         build_index = st.button("Build vector store", type="primary")
 
     if build_index:
@@ -155,7 +178,13 @@ def main() -> None:
         try:
             with st.spinner("Retrieving context and generating an answer..."):
                 vector_store = vector_store_manager.load()
-                retrieved_documents = Retriever(vector_store, top_k=top_k).retrieve(question)
+                retrieval_results = Retriever(
+                    vector_store,
+                    top_k=top_k,
+                ).retrieve_with_scores(question)
+                retrieved_documents = [
+                    result.document for result in retrieval_results
+                ]
 
                 if not retrieved_documents:
                     answer = generate_answer(mode, question, retrieved_documents)
@@ -166,6 +195,8 @@ def main() -> None:
             st.write(answer)
             if retrieved_documents:
                 render_sources(retrieved_documents)
+            if show_retrieval_debug and retrieval_results:
+                render_retrieval_debug(retrieval_results)
         except FileNotFoundError:
             st.error("Vector store does not exist. Upload PDFs and build it first.")
         except Exception as exc:
