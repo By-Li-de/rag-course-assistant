@@ -36,7 +36,9 @@ OpenAI Mode is enabled automatically when `OPENAI_API_KEY` is available. It uses
 
 ## Demo Mode
 
-Demo Mode is enabled automatically when `OPENAI_API_KEY` is not available. It does not call any external LLM API. It still demonstrates the full retrieval pipeline by using local deterministic embeddings, FAISS retrieval, and a simple extractive answer generated from retrieved chunks only.
+Demo Mode is enabled automatically when `OPENAI_API_KEY` is not available. It does not call any external LLM API. It still demonstrates the full retrieval pipeline by using local deterministic embeddings, FAISS retrieval, and generic extractive QA over retrieved chunks.
+
+Demo Mode is an extractive retrieval demo, not true LLM generation. It splits retrieved chunks into sentences, scores sentence relevance against query keywords with basic typo tolerance, and returns the most relevant source sentences with citations. It does not synthesize new facts beyond the uploaded documents.
 
 ## Installation
 
