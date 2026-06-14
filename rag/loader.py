@@ -1,7 +1,7 @@
 """Document loading utilities."""
 
 from pathlib import Path
-from typing import Iterable
+from typing import Iterable, Union
 
 from langchain_community.document_loaders import PyPDFLoader
 from langchain_core.documents import Document
@@ -11,7 +11,7 @@ class PDFReadError(RuntimeError):
     """Raised when a PDF cannot be loaded."""
 
 
-def save_uploaded_pdfs(uploaded_files: Iterable, data_dir: str | Path) -> list[Path]:
+def save_uploaded_pdfs(uploaded_files: Iterable, data_dir: Union[str, Path]) -> list[Path]:
     """Save uploaded PDF files and return their local paths."""
     target_dir = Path(data_dir)
     target_dir.mkdir(parents=True, exist_ok=True)
@@ -32,7 +32,7 @@ def save_uploaded_pdfs(uploaded_files: Iterable, data_dir: str | Path) -> list[P
 class DocumentLoader:
     """Load course documents from PDF files."""
 
-    def __init__(self, file_paths: Iterable[str | Path]) -> None:
+    def __init__(self, file_paths: Iterable[Union[str, Path]]) -> None:
         """Initialize the loader with PDF paths."""
         self.file_paths = [Path(file_path) for file_path in file_paths]
 

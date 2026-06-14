@@ -1,8 +1,10 @@
 """Vector store setup utilities."""
 
 from pathlib import Path
+from typing import Optional, Union
 
 from langchain_community.vectorstores import FAISS
+from langchain_core.embeddings import Embeddings
 from langchain_core.documents import Document
 from langchain_openai import OpenAIEmbeddings
 
@@ -12,15 +14,19 @@ class VectorStoreManager:
 
     def __init__(
         self,
-        persist_dir: str | Path,
+        persist_dir: Union[str, Path],
         embedding_model: str = "text-embedding-3-small",
+        embeddings: Optional[Embeddings] = None,
     ) -> None:
         """Initialize the manager with storage and embedding settings."""
         self.persist_dir = Path(persist_dir)
         self.embedding_model = embedding_model
+        self.embeddings = embeddings
 
-    def _embeddings(self) -> OpenAIEmbeddings:
-        """Create an OpenAI embeddings client."""
+    def _embeddings(self) -> Embeddings:
+        """Create or return an embeddings client."""
+        if self.embeddings is not None:
+            return self.embeddings
         return OpenAIEmbeddings(model=self.embedding_model)
 
     def exists(self) -> bool:

@@ -1,7 +1,10 @@
 """Question answering utilities."""
 
+from typing import Optional
+
 from langchain_core.documents import Document
 from langchain_core.prompts import ChatPromptTemplate
+from langchain_core.runnables import Runnable
 from langchain_openai import ChatOpenAI
 
 
@@ -24,9 +27,14 @@ ANSWER_PROMPT = ChatPromptTemplate.from_messages(
 class QuestionAnsweringChain:
     """Generate answers from retrieved course context."""
 
-    def __init__(self, model: str = "gpt-4o-mini", temperature: float = 0.0) -> None:
+    def __init__(
+        self,
+        model: str = "gpt-4o-mini",
+        temperature: float = 0.0,
+        chat_model: Optional[Runnable] = None,
+    ) -> None:
         """Initialize the chat model."""
-        self.model = ChatOpenAI(model=model, temperature=temperature)
+        self.model = chat_model or ChatOpenAI(model=model, temperature=temperature)
         self.chain = ANSWER_PROMPT | self.model
 
     def answer(self, question: str, documents: list[Document]) -> str:
