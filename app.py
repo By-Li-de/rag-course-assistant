@@ -6,6 +6,8 @@ from pathlib import Path
 import streamlit as st
 from dotenv import load_dotenv
 
+from rag.demo_embeddings import DemoEmbeddings
+from rag.demo_qa import DemoQuestionAnsweringChain
 from rag.loader import DocumentLoader, PDFReadError, save_uploaded_pdfs
 from rag.qa import QuestionAnsweringChain
 from rag.retriever import Retriever
@@ -19,11 +21,60 @@ DATA_DIR = Path(os.getenv("DATA_DIR", "data"))
 VECTORSTORE_DIR = Path(os.getenv("VECTORSTORE_DIR", "vectorstore"))
 DEFAULT_CHAT_MODEL = os.getenv("OPENAI_MODEL") or "gpt-4o-mini"
 DEFAULT_EMBEDDING_MODEL = os.getenv("OPENAI_EMBEDDING_MODEL") or "text-embedding-3-small"
+OPENAI_MODE = "openai"
+DEMO_MODE = "demo"
 
 
 def has_openai_api_key() -> bool:
     """Return whether the OpenAI API key is configured."""
     return bool(os.getenv("OPENAI_API_KEY"))
+
+
+def get_app_mode() -> str:
+    """Return the active application mode."""
+    return OPENAI_MODE if has_openai_api_key() else DEMO_MODE
+
+
+def get_vectorstore_dir(mode: str) -> Path:
+    """Return the mode-specific vector store directory."""
+    if mode == DEMO_MODE:
+        return VECTORSTORE_DIR / DEMO_MODE
+    return VECTORSTORE_DIR
+
+
+def create_vector_store_manager(mode: str) -> VectorStoreManager:
+    """Create a vector store manager for the active mode."""
+    if mode == DEMO_MODE:
+        return VectorStoreManager(
+            persist_dir=get_vectorstore_dir(mode),
+            embeddings=DemoEmbeddings(),
+        )
+
+    return VectorStoreManager(
+        persist_dir=get_vectorstore_dir(mode),
+        embedding_model=DEFAULT_EMBEDDING_MODEL,
+    )
+
+
+def generate_answer(mode: str, question: str, documents: list) -> str:
+    """Generate an answer using the active mode."""
+    if mode == DEMO_MODE:
+        return DemoQuestionAnsweringChain().answer(question, documents)
+
+    return QuestionAnsweringChain(model=DEFAULT_CHAT_MODEL).answer(question, documents)
+
+
+def render_mode_banner(mode: str) -> None:
+    """Render the active mode details."""
+    if mode == OPENAI_MODE:
+        st.success("OpenAI Mode: using external LLM API")
+        return
+
+    st.warning("Demo Mode: using retrieved chunks only")
+    st.info(
+        "This mode does not call an external LLM. "
+        "It demonstrates the retrieval pipeline only."
+    )
 
 
 def render_sources(documents: list) -> None:
@@ -46,14 +97,9 @@ def main() -> None:
     st.set_page_config(page_title="RAG Course Assistant")
     st.title("RAG Course Assistant")
 
-    if not has_openai_api_key():
-        st.error("OPENAI_API_KEY is not set. Add it to your environment or .env file.")
-        st.stop()
-
-    vector_store_manager = VectorStoreManager(
-        persist_dir=VECTORSTORE_DIR,
-        embedding_model=DEFAULT_EMBEDDING_MODEL,
-    )
+    mode = get_app_mode()
+    render_mode_banner(mode)
+    vector_store_manager = create_vector_store_manager(mode)
 
     with st.sidebar:
         st.header("Documents")
@@ -112,17 +158,14 @@ def main() -> None:
                 retrieved_documents = Retriever(vector_store, top_k=top_k).retrieve(question)
 
                 if not retrieved_documents:
-                    st.warning("No relevant context was found.")
-                    st.stop()
-
-                answer = QuestionAnsweringChain(model=DEFAULT_CHAT_MODEL).answer(
-                    question,
-                    retrieved_documents,
-                )
+                    answer = generate_answer(mode, question, retrieved_documents)
+                else:
+                    answer = generate_answer(mode, question, retrieved_documents)
 
             st.subheader("Answer")
             st.write(answer)
-            render_sources(retrieved_documents)
+            if retrieved_documents:
+                render_sources(retrieved_documents)
         except FileNotFoundError:
             st.error("Vector store does not exist. Upload PDFs and build it first.")
         except Exception as exc:
